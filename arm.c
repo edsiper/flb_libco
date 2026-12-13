@@ -10,6 +10,7 @@
 
 #include <assert.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include <sys/mman.h>
 
@@ -28,6 +29,11 @@ static void (*co_swap)(cothread_t, cothread_t) = 0;
 #endif
 static const unsigned long co_swap_function[1024] = {
   0xe8a16ff0,  /* stmia r1!, {r4-r11,sp,lr} */
+#if defined(__ARM_FP) && __ARM_FP
+  0xec818b10,  /* vstmia r1, {d8-d15}       */
+  0xe280c028,  /* add r12, r0, #40          */
+  0xec9c8b10,  /* vldmia r12, {d8-d15}      */
+#endif
   0xe8b0aff0,  /* ldmia r0!, {r4-r11,sp,pc} */
   0xe12fff1e,  /* bx lr                     */
 };
@@ -62,6 +68,9 @@ cothread_t co_create(unsigned int size, void (*entrypoint)(void),
     unsigned long* p = (unsigned long*)((unsigned char*)handle + size);
     handle[8] = (unsigned long)p;
     handle[9] = (unsigned long)entrypoint;
+#if defined(__ARM_FP) && __ARM_FP
+    memset(handle + 10, 0, 8 * 8); /* Initial d8-d15 state. */
+#endif
   }
 
   return handle;
